@@ -19,6 +19,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import re
@@ -126,7 +127,12 @@ def send_telegram(text: str) -> int:
         raise RuntimeError("Mensagem vazia")
     for i, chunk in enumerate(chunks):
         data = urllib.parse.urlencode(
-            {"chat_id": chat_id, "text": chunk, "disable_web_page_preview": "true"}
+            {
+                "chat_id": chat_id,
+                "text": chunk,
+                "parse_mode": "HTML",
+                "disable_web_page_preview": "true",
+            }
         ).encode("utf-8")
         req = urllib.request.Request(
             f"https://api.telegram.org/bot{token}/sendMessage",
@@ -196,19 +202,21 @@ def configured_channels() -> list[str]:
     return channels
 
 
-def build_message(ed: build_site.Edition) -> str:
-    lines = [f"*{BRAND} — {ed.date_label}*"]
+def build_message(ed: build_site.Edition, html_mode: bool = False) -> str:
+    esc = html.escape if html_mode else (lambda s: s)
+    bold = (lambda s: f"<b>{esc(s)}</b>") if html_mode else (lambda s: f"*{s}*")
+    lines = [bold(f"{BRAND} — {ed.date_label}")]
     if ed.lede:
-        lines.append(ed.lede)
+        lines.append(esc(ed.lede))
     for sec in ed.sections:
         if not sec.items:
             continue
         lines.append("")
-        lines.append(f"*{sec.name}*")
+        lines.append(bold(sec.name))
         for it in sec.items:
-            lines.append(f"• {it.title} — {it.score:.1f}/10")
+            lines.append(f"• {esc(it.title)} — {it.score:.1f}/10")
     lines.append("")
-    lines.append("Leia com detalhes no painel.")
+    lines.append("<i>Leia com detalhes no painel.</i>" if html_mode else "Leia com detalhes no painel.")
     return "\n".join(lines)
 
 
@@ -269,7 +277,7 @@ def main() -> int:
                 n = send_whatsapp(message)
                 detail = f"{n} parte(s)"
             elif ch == "telegram":
-                n = send_telegram(message)
+                n = send_telegram(build_message(ed, html_mode=True))
                 detail = f"{n} parte(s)"
             else:
                 send_email_edition(ed, md_text)

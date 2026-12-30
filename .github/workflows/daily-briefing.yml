@@ -28,6 +28,13 @@ jobs:
       GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
       WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
       CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      EMAIL_TO: ${{ secrets.EMAIL_TO }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,8 +52,8 @@ jobs:
       - name: Gerar briefing (Gemini)
         run: uv run horizon -c data/config.cloud.json
 
-      - name: Enviar WhatsApp (se configurado)
-        run: uv run python tools/send_whatsapp.py
+      - name: Enviar notificacoes (WhatsApp -> Telegram -> e-mail)
+        run: uv run python tools/notifier.py
 
       - name: Gerar site
         run: uv run python tools/build_site.py

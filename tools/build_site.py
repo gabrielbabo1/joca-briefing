@@ -35,6 +35,70 @@ MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
 WEEKDAYS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
             "sexta-feira", "sábado", "domingo"]
 
+BRANDING_FILE = ROOT / "data" / "branding.json"
+DEFAULT_BRANDING = {
+    "name": "Farol",
+    "tagline": "Seu briefing diário",
+    "description": "Notícias filtradas e resumidas por IA, salvas no seu computador.",
+}
+
+
+def load_branding() -> dict:
+    data = dict(DEFAULT_BRANDING)
+    try:
+        data.update(json.loads(BRANDING_FILE.read_text(encoding="utf-8")))
+    except Exception:
+        pass
+    return data
+
+
+BRANDING = load_branding()
+SITE_NAME = str(BRANDING.get("name") or "Farol").strip()
+SITE_TAGLINE = str(BRANDING.get("tagline") or DEFAULT_BRANDING["tagline"]).strip()
+SITE_DESCRIPTION = str(BRANDING.get("description") or DEFAULT_BRANDING["description"]).strip()
+
+CURATED_REPOS = [
+    {"name": "AdGuard Home", "repo": "AdguardTeam/AdGuardHome", "category": "Rede",
+     "desc": "DNS com bloqueio de anúncios e rastreadores para toda a casa, com painel de estatísticas.",
+     "why": "Protege todos os aparelhos da rede de uma vez, sem instalar nada em cada um."},
+    {"name": "Tailscale", "repo": "tailscale/tailscale", "category": "Rede",
+     "desc": "VPN mesh para acessar seus aparelhos e o painel local de qualquer lugar.",
+     "why": "Sem abrir portas no roteador; plano pessoal gratuito e configuração em minutos."},
+    {"name": "LocalSend", "repo": "localsend/localsend", "category": "Arquivos",
+     "desc": "Envio de arquivos direto entre PC, celular e Mac, pela rede local, sem nuvem.",
+     "why": "Um AirDrop universal e multiplataforma para o dia a dia."},
+    {"name": "Syncthing", "repo": "syncthing/syncthing", "category": "Arquivos",
+     "desc": "Sincronização contínua e criptografada de pastas entre seus aparelhos.",
+     "why": "Mantém documentos iguais no PC e no celular sem depender de servidor de terceiros."},
+    {"name": "Immich", "repo": "immich-app/immich", "category": "Fotos",
+     "desc": "Alternativa self-hosted ao Google Photos, com backup automático do celular.",
+     "why": "Suas fotos ficam no seu servidor, com busca, álbuns e reconhecimento facial."},
+    {"name": "Paperless-ngx", "repo": "paperless-ngx/paperless-ngx", "category": "Documentos",
+     "desc": "Digitaliza, faz OCR e organiza documentos com busca por conteúdo.",
+     "why": "Encontra qualquer contrato, nota ou petição pelo texto em segundos."},
+    {"name": "Stirling PDF", "repo": "Stirling-Tools/Stirling-PDF", "category": "Documentos",
+     "desc": "Canivete suíço local para juntar, dividir, comprimir, assinar e aplicar OCR em PDFs.",
+     "why": "Evita subir arquivos para sites de terceiros e resolve tudo pelo navegador."},
+    {"name": "Microsoft PowerToys", "repo": "microsoft/PowerToys", "category": "Produtividade",
+     "desc": "Utilitários para Windows: organizar janelas, renomear em lote, extrair texto de imagens e mais.",
+     "why": "Ganhe atalhos e ferramentas que fazem falta no Windows original."},
+    {"name": "Home Assistant", "repo": "home-assistant/core", "category": "Casa",
+     "desc": "Automação residencial local e privada para luzes, tomadas, câmeras e sensores.",
+     "why": "Controla a casa sem depender da nuvem dos fabricantes."},
+    {"name": "Jellyfin", "repo": "jellyfin/jellyfin", "category": "Mídia",
+     "desc": "Servidor de mídia livre para músicas e filmes na sua rede.",
+     "why": "Alternativa aberta ao Plex, sem assinatura."},
+    {"name": "RustDesk", "repo": "rustdesk/rustdesk", "category": "Rede",
+     "desc": "Acesso remoto ao computador, alternativa aberta ao TeamViewer.",
+     "why": "Ajuda a família à distância e acessa o seu PC de fora."},
+    {"name": "ShareX", "repo": "ShareX/ShareX", "category": "Produtividade",
+     "desc": "Captura e compartilhamento de tela avançados para Windows.",
+     "why": "Prints, GIFs e uploads automatizados com fluxos configuráveis."},
+    {"name": "KeePassXC", "repo": "keepassxreboot/keepassxc", "category": "Segurança",
+     "desc": "Gerenciador de senhas local e multiplataforma com integração ao navegador.",
+     "why": "Guarda suas senhas criptografadas no seu PC, sem nuvem obrigatória."},
+]
+
 FILE_RE = re.compile(r"^horizon-(\d{4})-(\d{2})-(\d{2})(?:-([a-zA-Z-]+))?$")
 SECTION_RE = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.M)
 ANCHOR_RE = re.compile(r'^<a id="(item-[^"]+)"></a>[ \t]*$', re.M)
@@ -342,20 +406,124 @@ def build_digest_page(ed: Edition, site_dir: Path, newer: Edition | None, older:
         + "".join(nav)
     )
     page = render_page(
-        title=f"Horizon — {ed.date_label}",
-        description=ed.lede or "Briefing diário do Horizon.",
+        title=f"{SITE_NAME} — {ed.date_label}",
+        description=ed.lede or SITE_DESCRIPTION,
         content=content,
         is_digest=True,
+        active="painel",
     )
     (site_dir / f"{ed.stem}.html").write_text(page, encoding="utf-8")
 
 
-def render_page(title: str, description: str, content: str, is_digest: bool = False) -> str:
+def nav_html(active: str) -> str:
+    items = [("painel", "index.html", "Painel"), ("repos", "repositorios.html", "Repositórios")]
+    return "".join(
+        f'<a href="{href}"' + (' class="is-active"' if key == active else "") + f">{label}</a>"
+        for key, href, label in items
+    )
+
+
+def render_page(
+    title: str,
+    description: str,
+    content: str,
+    is_digest: bool = False,
+    active: str = "painel",
+) -> str:
     page = PAGE_TEMPLATE.replace("__TITLE__", html.escape(title))
     page = page.replace("__DESCRIPTION__", html.escape(description, quote=True))
     page = page.replace("__CONTENT__", content)
     page = page.replace("__PAGE_CLASS__", "digest-page" if is_digest else "index-page")
+    page = page.replace("__BRAND__", html.escape(SITE_NAME))
+    page = page.replace("__NAV__", nav_html(active))
     return page
+
+
+def is_repo_item(it: Item) -> bool:
+    return it.anchor.startswith("item-github-trending-")
+
+
+def render_repo_card_html(ed: Edition, it: Item) -> str:
+    item_id = f"{ed.stem}#{it.anchor}"
+    cls = score_class(it.score)
+    tags_html = ""
+    if it.tags:
+        chips = "".join(f'<span class="tag">{html.escape(t)}</span>' for t in it.tags)
+        tags_html = f'<span class="result-tags">{chips}</span>'
+    href = f"{html.escape(ed.stem)}.html#{html.escape(it.anchor)}"
+    return (
+        '<div class="result-row">'
+        f'<a class="result-card" href="{href}">'
+        '<div class="result-top">'
+        f'<span class="result-date">{html.escape(ed.date_label)}</span>'
+        '<span class="result-profile">GitHub</span>'
+        f'<span class="score {cls}">{it.score:.1f}</span>'
+        "</div>"
+        f"<h3>{html.escape(it.title)}</h3>"
+        f"<p>{html.escape(it.snippet)}</p>"
+        '<div class="result-foot">'
+        f'<span class="result-source">{html.escape(it.source)} &middot; {it.read_min} min</span>'
+        f"{tags_html}</div></a>"
+        f'<button type="button" class="save-btn" data-save="{html.escape(item_id)}" '
+        'aria-pressed="false">☆ <span>Salvar</span></button>'
+        "</div>"
+    )
+
+
+def build_repos_page(editions: list[Edition], site_dir: Path) -> None:
+    repo_items: list[tuple[Edition, Item]] = [
+        (ed, it) for ed in editions for it in ed.all_items() if is_repo_item(it)
+    ]
+    if repo_items:
+        cards_html = "".join(render_repo_card_html(ed, it) for ed, it in repo_items)
+    else:
+        cards_html = (
+            '<p class="empty-state">Nenhum repositório coletado ainda. '
+            "Eles aparecem aqui depois da próxima execução do briefing com o GitHub Trending ativo.</p>"
+        )
+    curated_html = "".join(
+        '<article class="curated-card">'
+        f'<div class="curated-top"><span class="curated-cat">{html.escape(r["category"])}</span>'
+        f'<a class="curated-link" href="https://github.com/{html.escape(r["repo"])}" target="_blank" rel="noopener">{html.escape(r["repo"])} ↗</a></div>'
+        f'<h3><a href="https://github.com/{html.escape(r["repo"])}" target="_blank" rel="noopener">{html.escape(r["name"])}</a></h3>'
+        f'<p>{html.escape(r["desc"])}</p>'
+        f'<p class="curated-why">{html.escape(r["why"])}</p>'
+        "</article>"
+        for r in CURATED_REPOS
+    )
+    content = (
+        '<div class="index-hero repo-hero">'
+        '<p class="eyebrow">GitHub</p>'
+        "<h1>Repositórios</h1>"
+        f'<p class="lede">{html.escape(SITE_DESCRIPTION)} Aqui ficam os projetos em alta que apareceram nos briefings e uma seleção fixa de repositórios úteis para o dia a dia.</p>'
+        '<div class="stats">'
+        f'<div class="stat"><strong>{len(repo_items)}</strong><span>em alta</span></div>'
+        f'<div class="stat"><strong>{len(CURATED_REPOS)}</strong><span>para o dia a dia</span></div>'
+        "</div>"
+        "</div>"
+        '<section class="repo-section" aria-label="Repositórios em alta">'
+        '<div class="section-head"><h2>Em alta no GitHub</h2></div>'
+        '<p class="section-note">Coletados dos gráficos diário e semanal do GitHub Trending a cada briefing; pontuados pela utilidade.</p>'
+        '<div class="search-row">'
+        '<input id="repo-search" type="search" placeholder="Buscar repositório, linguagem, tag…" autocomplete="off" aria-label="Buscar repositórios">'
+        "</div>"
+        '<div id="repo-tags" class="chips" role="group" aria-label="Filtrar repositórios por tag"></div>'
+        '<p id="repo-status" class="search-status" hidden></p>'
+        f'<div id="repo-results" class="results">{cards_html}</div>'
+        "</section>"
+        '<section class="repo-section" aria-label="Úteis para o dia a dia">'
+        '<div class="section-head"><h2>Úteis para o dia a dia</h2></div>'
+        '<p class="section-note">Seleção curada de projetos consolidados, independente do que está em alta hoje.</p>'
+        f'<div class="curated-grid">{curated_html}</div>'
+        "</section>"
+    )
+    page = render_page(
+        title=f"{SITE_NAME} — Repositórios",
+        description="Repositórios em alta no GitHub e seleção de projetos úteis para o dia a dia.",
+        content=content,
+        active="repos",
+    )
+    (site_dir / "repositorios.html").write_text(page, encoding="utf-8")
 
 
 def build_index(editions: list[Edition], site_dir: Path) -> None:
@@ -385,11 +553,25 @@ def build_index(editions: list[Edition], site_dir: Path) -> None:
             "</a>"
         )
 
+    repo_preview = [
+        (ed, it) for ed in editions for it in ed.all_items() if is_repo_item(it)
+    ][:3]
+    repos_teaser = ""
+    if repo_preview:
+        preview_cards = "".join(render_repo_card_html(ed, it) for ed, it in repo_preview)
+        repos_teaser = (
+            '<section class="repo-teaser">'
+            '<div class="section-head"><h2>Repositórios em alta</h2>'
+            '<a class="ghost-btn small" href="repositorios.html">Ver todos →</a></div>'
+            f'<div class="results">{preview_cards}</div>'
+            "</section>"
+        )
+
     content = (
         '<div class="index-hero">'
         '<p class="eyebrow">Painel</p>'
-        "<h1>Seu briefing diário</h1>"
-        '<p class="lede">Notícias filtradas e resumidas por IA, salvas no seu computador.</p>'
+        f"<h1>{html.escape(SITE_TAGLINE)}</h1>"
+        f'<p class="lede">{html.escape(SITE_DESCRIPTION)}</p>'
         f"{stats}"
         "</div>"
         '<section class="explorer" aria-label="Busca">'
@@ -398,6 +580,7 @@ def build_index(editions: list[Edition], site_dir: Path) -> None:
         'autocomplete="off" aria-label="Buscar notícias">'
         "</div>"
         '<div id="filter-chips" class="chips" role="group" aria-label="Filtrar por seção"></div>'
+        '<div id="tag-chips" class="chips tag-chips" role="group" aria-label="Filtrar por tag" hidden></div>'
         '<p id="search-status" class="search-status" hidden></p>'
         '<div id="search-results" class="results" hidden></div>'
         "</section>"
@@ -406,14 +589,15 @@ def build_index(editions: list[Edition], site_dir: Path) -> None:
         '<button id="clear-saved" class="ghost-btn small" type="button">Limpar</button></div>'
         '<div id="saved-results" class="results"></div>'
         "</section>"
+        f"{repos_teaser}"
         '<section class="editions-section" id="editions-section">'
         '<div class="section-head"><h2>Edições</h2></div>'
         f'<div class="digest-list">{"".join(cards)}</div>'
         "</section>"
     )
     page = render_page(
-        title="Horizon — Painel de briefings",
-        description="Arquivo de briefings diários gerados pelo Horizon.",
+        title=f"{SITE_NAME} — Painel de briefings",
+        description=f"Arquivo de briefings diários gerados pelo {SITE_NAME}.",
         content=content,
     )
     (site_dir / "index.html").write_text(page, encoding="utf-8")
@@ -441,6 +625,7 @@ def build_search_index(editions: list[Edition], site_dir: Path) -> None:
                         "tags": it.tags,
                         "snippet": it.snippet,
                         "text": shorten(it.plain, 900),
+                        "is_repo": is_repo_item(it),
                     }
                 )
     data = {"items": items}
@@ -479,10 +664,11 @@ def main() -> int:
         build_digest_page(ed, site_dir, newer, older)
 
     build_index(editions, site_dir)
+    build_repos_page(editions, site_dir)
     build_search_index(editions, site_dir)
 
     print(f"Site gerado em: {site_dir / 'index.html'}")
-    print(f"  {len(editions)} edicao(oes), {sum(e.selected for e in editions)} destaques indexados.")
+    print(f"  {len(editions)} edicao(oes), {sum(e.selected for e in editions)} destaques indexados ({SITE_NAME}).")
     for ed in editions:
         print(f"  - {ed.date_label} ({ed.selected} destaques) -> {ed.stem}.html")
 
@@ -506,7 +692,12 @@ PAGE_TEMPLATE = """<!doctype html>
 <div class="progress-bar" id="progress-bar" aria-hidden="true"></div>
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href="index.html">Horizon<span>.</span></a>
+    <div class="header-left">
+      <a class="brand" href="index.html">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M2.5 19.5h19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="6.4" r="1.7" fill="currentColor"/></svg>__BRAND__<span>.</span>
+      </a>
+      <nav class="site-nav" aria-label="Seções">__NAV__</nav>
+    </div>
     <div class="header-actions">
       <span id="panel-status" class="panel-status" hidden></span>
       <button id="refresh-btn" class="icon-btn refresh-btn" type="button" title="Gerar um novo briefing agora" hidden>&#8635; <span>Atualizar</span></button>
@@ -518,7 +709,8 @@ PAGE_TEMPLATE = """<!doctype html>
 <main class="page">
 __CONTENT__
 </main>
-<footer class="site-footer">Horizon &middot; briefing diário gerado localmente</footer>
+<button id="to-top" class="to-top" type="button" title="Voltar ao topo" aria-label="Voltar ao topo">↑</button>
+<footer class="site-footer">__BRAND__ &middot; briefing diário gerado localmente</footer>
 <script src="search-index.js"></script>
 <script src="app.js"></script>
 </body>
@@ -637,7 +829,7 @@ SITE_JS = r"""(function () {
       (tags ? '<span class="result-tags">' + tags + "</span>" : "") + "</div></a>";
     if (!withRemove) return card;
     return '<div class="result-row">' + card +
-      '<button type="button" class="save-btn is-saved" data-save="' + esc(it.id) + '" aria-pressed="true">\u2605 <span>Remover</span></button></div>';
+      '<button type="button" class="save-btn" data-save="' + esc(it.id) + '" aria-pressed="false">\u2606 <span>Salvar</span></button></div>';
   }
 
   /* ---------- painel/indice: busca, filtros e salvos ---------- */
@@ -651,6 +843,8 @@ SITE_JS = r"""(function () {
   var clearSavedBtn = document.getElementById("clear-saved");
 
   var activeProfile = "all";
+  var activeTag = null;
+  var tagChipsBox = document.getElementById("tag-chips");
 
   function renderSaved() {
     if (!savedSection || !savedResults) return;
@@ -669,7 +863,7 @@ SITE_JS = r"""(function () {
   function applyFilters() {
     if (!searchInput || !resultsEl) return;
     var q = norm(searchInput.value.trim());
-    var filtering = q.length > 0 || activeProfile !== "all";
+    var filtering = q.length > 0 || activeProfile !== "all" || !!activeTag;
     if (!filtering) {
       resultsEl.hidden = true;
       resultsEl.innerHTML = "";
@@ -680,6 +874,7 @@ SITE_JS = r"""(function () {
     var tokens = q.split(/\s+/).filter(Boolean);
     var matches = DATA.filter(function (it) {
       if (activeProfile !== "all" && it.profile !== activeProfile) return false;
+      if (activeTag && (it.tags || []).indexOf(activeTag) === -1) return false;
       if (!tokens.length) return true;
       var hay = norm([it.title, it.snippet, it.text, (it.tags || []).join(" "), it.profile, it.source, it.date_label].join(" "));
       return tokens.every(function (t) { return hay.indexOf(t) !== -1; });
@@ -711,6 +906,29 @@ SITE_JS = r"""(function () {
       applyFilters();
     });
   }
+  if (tagChipsBox) {
+    var tagCounts = {};
+    DATA.forEach(function (it) {
+      (it.tags || []).forEach(function (t) { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+    });
+    var topTags = Object.keys(tagCounts).sort(function (a, b) { return tagCounts[b] - tagCounts[a]; }).slice(0, 12);
+    if (topTags.length) {
+      tagChipsBox.hidden = false;
+      tagChipsBox.innerHTML = topTags.map(function (t) {
+        return '<button type="button" class="chip chip-tag" data-tag="' + esc(t) + '">' + esc(t) + "</button>";
+      }).join("");
+      tagChipsBox.addEventListener("click", function (ev) {
+        var chip = ev.target.closest ? ev.target.closest(".chip-tag") : null;
+        if (!chip) return;
+        var val = chip.getAttribute("data-tag");
+        activeTag = activeTag === val ? null : val;
+        tagChipsBox.querySelectorAll(".chip-tag").forEach(function (c) {
+          c.classList.toggle("is-active", c.getAttribute("data-tag") === activeTag);
+        });
+        applyFilters();
+      });
+    }
+  }
   if (searchInput) searchInput.addEventListener("input", applyFilters);
   if (clearSavedBtn) {
     clearSavedBtn.addEventListener("click", function () {
@@ -720,6 +938,84 @@ SITE_JS = r"""(function () {
     });
   }
   renderSaved();
+
+  /* ---------- pagina de repositorios ---------- */
+  var repoSearch = document.getElementById("repo-search");
+  if (repoSearch) {
+    var REPO_ITEMS = DATA.filter(function (it) { return it.is_repo; });
+    var repoResults = document.getElementById("repo-results");
+    var repoTagsBox = document.getElementById("repo-tags");
+    var repoStatus = document.getElementById("repo-status");
+    var activeRepoTag = null;
+
+    var renderRepos = function () {
+      var q = norm(repoSearch.value.trim());
+      var tokens = q.split(/\s+/).filter(Boolean);
+      var matches = REPO_ITEMS.filter(function (it) {
+        if (activeRepoTag && (it.tags || []).indexOf(activeRepoTag) === -1) return false;
+        if (!tokens.length) return true;
+        var hay = norm([it.title, it.snippet, it.text, (it.tags || []).join(" "), it.source, it.date_label].join(" "));
+        return tokens.every(function (t) { return hay.indexOf(t) !== -1; });
+      });
+      if (repoStatus) {
+        repoStatus.hidden = false;
+        repoStatus.textContent = matches.length
+          ? matches.length + (matches.length === 1 ? " repositório encontrado" : " repositórios encontrados")
+          : "";
+      }
+      if (matches.length) {
+        repoResults.innerHTML = matches.map(function (it) { return resultCard(it, true); }).join("");
+      } else {
+        repoResults.innerHTML = '<p class="empty-state">' + (REPO_ITEMS.length
+          ? "Nenhum repositório encontrado para essa busca."
+          : "Nenhum repositório coletado ainda. Eles aparecem aqui depois da próxima execução do briefing com o GitHub Trending ativo.") + "</p>";
+      }
+      syncSaveButtons();
+    };
+
+    if (repoTagsBox) {
+      var rtc = {};
+      REPO_ITEMS.forEach(function (it) {
+        (it.tags || []).forEach(function (t) { rtc[t] = (rtc[t] || 0) + 1; });
+      });
+      var rtop = Object.keys(rtc).sort(function (a, b) { return rtc[b] - rtc[a]; }).slice(0, 12);
+      if (rtop.length) {
+        repoTagsBox.innerHTML = rtop.map(function (t) {
+          return '<button type="button" class="chip chip-rtag" data-tag="' + esc(t) + '">' + esc(t) + " <span>" + rtc[t] + "</span></button>";
+        }).join("");
+        repoTagsBox.addEventListener("click", function (ev) {
+          var chip = ev.target.closest ? ev.target.closest(".chip-rtag") : null;
+          if (!chip) return;
+          var val = chip.getAttribute("data-tag");
+          activeRepoTag = activeRepoTag === val ? null : val;
+          repoTagsBox.querySelectorAll(".chip-rtag").forEach(function (c) {
+            c.classList.toggle("is-active", c.getAttribute("data-tag") === activeRepoTag);
+          });
+          renderRepos();
+        });
+      }
+    }
+    repoSearch.addEventListener("input", renderRepos);
+    if (REPO_ITEMS.length) renderRepos();
+  }
+
+  /* ---------- voltar ao topo e atalho / ---------- */
+  var toTop = document.getElementById("to-top");
+  if (toTop) {
+    var onScrollTop = function () {
+      toTop.classList.toggle("is-visible", window.scrollY > 500);
+    };
+    window.addEventListener("scroll", onScrollTop, { passive: true });
+    onScrollTop();
+    toTop.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "/" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var t = ev.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    var box = document.getElementById("search-input") || document.getElementById("repo-search");
+    if (box) { ev.preventDefault(); box.focus(); }
+  });
 
   /* ---------- imprimir ---------- */
   var printBtn = document.getElementById("print-btn");
@@ -1129,6 +1425,73 @@ details a { color: var(--accent); }
   .item { box-shadow: none; border-color: #ccc; break-inside: avoid; }
   .page { max-width: none; padding: 0; }
   a { color: #000; }
+}
+
+/* ---------- v3: marca, navegacao, repositorios e polimento ---------- */
+body { background: radial-gradient(900px 420px at 86% -10%, var(--accent-soft), transparent 62%) fixed, var(--bg); }
+.header-left { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.brand { display: inline-flex; align-items: center; gap: 7px; }
+.brand-mark { width: 17px; height: 17px; color: var(--accent); flex: none; }
+.site-nav { display: flex; align-items: center; gap: 4px; }
+.site-nav a {
+  font-size: .8rem; font-weight: 600; color: var(--muted);
+  padding: 6px 11px; border-radius: 999px; white-space: nowrap;
+}
+.site-nav a:hover { color: var(--ink); text-decoration: none; background: var(--bg-soft); }
+.site-nav a.is-active { color: var(--accent); background: var(--accent-soft); }
+.tag-chips { margin-top: 9px; }
+.chip-tag, .chip-rtag { font-size: .76rem; padding: 4px 10px; }
+.repo-section { margin: 36px 0 8px; }
+.repo-teaser { margin: 38px 0 4px; }
+.section-note { margin: -6px 0 14px; color: var(--muted); font-size: .88rem; }
+.repo-teaser .section-head a.ghost-btn {
+  border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px;
+  font-size: .8rem; font-weight: 600; color: var(--ink-soft); background: var(--surface);
+}
+.repo-teaser .section-head a.ghost-btn:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.empty-state {
+  border: 1px dashed var(--line); border-radius: 14px; padding: 26px 22px;
+  color: var(--muted); text-align: center;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.curated-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.curated-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; box-shadow: var(--shadow); display: flex; flex-direction: column;
+}
+.curated-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.curated-cat {
+  font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 3px 9px;
+}
+.curated-link { font-size: .74rem; color: var(--muted); }
+.curated-link:hover { color: var(--accent); text-decoration: none; }
+.curated-card h3 { font-family: var(--serif); font-size: 1.22rem; font-weight: 600; margin: 0 0 6px; line-height: 1.25; }
+.curated-card h3 a { color: var(--ink); }
+.curated-card h3 a:hover { color: var(--accent); text-decoration: none; }
+.curated-card p { margin: 0 0 8px; color: var(--ink-soft); font-size: .92rem; }
+.curated-why {
+  margin-top: auto !important; color: var(--muted) !important;
+  font-size: .84rem !important; border-top: 1px solid var(--line); padding-top: 9px;
+}
+.to-top {
+  position: fixed; right: 20px; bottom: 22px; z-index: 30; width: 42px; height: 42px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); font-size: 18px; cursor: pointer; box-shadow: var(--shadow);
+  opacity: 0; pointer-events: none; transform: translateY(6px);
+  transition: opacity .18s ease, transform .18s ease, border-color .15s ease;
+}
+.to-top.is-visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+.to-top:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 680px) {
+  .header-inner { flex-wrap: wrap; row-gap: 8px; }
+  .site-nav a { padding: 5px 8px; font-size: .76rem; }
+  .curated-grid { grid-template-columns: 1fr; }
+  .to-top { right: 14px; bottom: 16px; }
+}
+@media (max-width: 430px) {
+  .brand { font-size: .72rem; letter-spacing: .14em; }
+  .header-left { gap: 8px; }
 }
 """
 

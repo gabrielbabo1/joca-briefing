@@ -134,6 +134,62 @@
         "category": "Brazil news and economy",
         "content_extractor": null,
         "profile": null
+      },
+      {
+        "name": "Metr?poles",
+        "url": "https://www.metropoles.com/feed",
+        "enabled": true,
+        "category": "Brazil general news",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "Exame",
+        "url": "https://exame.com/feed/",
+        "enabled": true,
+        "category": "Brazil business and economy",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "InfoMoney",
+        "url": "https://www.infomoney.com.br/feed/",
+        "enabled": true,
+        "category": "Brazil economy and markets",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "Olhar Digital",
+        "url": "https://olhardigital.com.br/feed/",
+        "enabled": true,
+        "category": "Brazil technology",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "Tecnoblog",
+        "url": "https://tecnoblog.net/feed/",
+        "enabled": true,
+        "category": "Brazil technology",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "CartaCapital",
+        "url": "https://www.cartacapital.com.br/feed/",
+        "enabled": true,
+        "category": "Brazil politics",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "Jovem Pan",
+        "url": "https://jovempan.com.br/feed",
+        "enabled": true,
+        "category": "Brazil general news",
+        "content_extractor": null,
+        "profile": null
       }
     ],
     "reddit": {

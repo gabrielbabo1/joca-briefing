@@ -23,8 +23,10 @@ Também pode ser disparado manualmente em **Actions → Briefing diario → Run 
    **Settings → Secrets and variables → Actions → New repository secret**:
 
    - `GOOGLE_API_KEY` = sua chave do Gemini (obrigatório).
-   - `WHATSAPP_PHONE` = `+55DDDNUMERO` (opcional, para receber no WhatsApp).
-   - `CALLMEBOT_APIKEY` = chave do CallMeBot (opcional).
+   - Canal principal (opcional) — os canais são tentados em cascata **WhatsApp → Telegram → e-mail**:
+     - WhatsApp: `WHATSAPP_PHONE` (`+55DDDNUMERO`) e `CALLMEBOT_APIKEY`.
+     - Telegram: `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
+     - E-mail: `SMTP_USER`, `SMTP_PASSWORD` e `EMAIL_TO` (opcionais: `SMTP_HOST`, `SMTP_PORT`). No Gmail, use uma senha de app.
 
 4. Ative o Pages em **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 

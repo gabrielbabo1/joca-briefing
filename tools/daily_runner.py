@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executa o briefing diario do Horizon: coleta, site e entrega no WhatsApp.
+"""Executa o briefing diario do Horizon: coleta, site e notificacoes.
 
 Uso:
     python tools/daily_runner.py [--quiet] [argumentos extras do horizon]
@@ -26,10 +26,9 @@ try:
 except Exception:
     pass
 
-import whatsapp_relay  # noqa: E402
-
 IS_WINDOWS = os.name == "nt"
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 
 
 def main() -> int:
@@ -53,16 +52,8 @@ def main() -> int:
         else:
             print(line, flush=True)
 
-    relay = None
     try:
-        try:
-            relay = whatsapp_relay.start_relay()
-            note("Relay WhatsApp iniciado em 127.0.0.1:%d" % whatsapp_relay.PORT)
-        except OSError:
-            note("Relay WhatsApp ja estava em execucao; usando a instancia existente.")
-
         horizon = ROOT / ".venv" / "Scripts" / "horizon.exe"
-        cmd = [str(horizon), *horizon_args]
         note("Executando Horizon...")
         kwargs: dict = {"cwd": str(ROOT), "env": os.environ.copy()}
         if known.quiet:
@@ -70,32 +61,38 @@ def main() -> int:
             kwargs["stderr"] = log_file
             if IS_WINDOWS:
                 kwargs["creationflags"] = CREATE_NO_WINDOW
-        proc = subprocess.run(cmd, **kwargs)
+        proc = subprocess.run([str(horizon), *horizon_args], **kwargs)
         rc = proc.returncode
         note(f"Horizon terminou com codigo {rc}.")
 
         site_rc = 1
         if rc == 0:
-            site_cmd = [str(ROOT / ".venv" / "Scripts" / "python.exe"), str(TOOLS / "build_site.py")]
+            note("Atualizando o site...")
             skwargs: dict = {"cwd": str(ROOT), "env": os.environ.copy()}
             if known.quiet:
                 skwargs["stdout"] = log_file
                 skwargs["stderr"] = log_file
                 if IS_WINDOWS:
                     skwargs["creationflags"] = CREATE_NO_WINDOW
-            site_proc = subprocess.run(site_cmd, **skwargs)
+            site_proc = subprocess.run([str(VENV_PYTHON), str(TOOLS / "build_site.py")], **skwargs)
             site_rc = site_proc.returncode
             note(f"Site atualizado (codigo {site_rc}).")
 
+            note("Enviando notificacoes (WhatsApp -> Telegram -> e-mail)...")
+            nkwargs: dict = {"cwd": str(ROOT), "env": os.environ.copy()}
+            if known.quiet:
+                nkwargs["stdout"] = log_file
+                nkwargs["stderr"] = log_file
+                if IS_WINDOWS:
+                    nkwargs["creationflags"] = CREATE_NO_WINDOW
+            notify_proc = subprocess.run([str(VENV_PYTHON), str(TOOLS / "notifier.py")], **nkwargs)
+            note(f"Notificacoes terminaram com codigo {notify_proc.returncode}.")
+
         note(f"Fim da execucao. log={log_path}")
-        return rc if rc != 0 else (0 if site_rc == 0 else site_rc)
+        if rc != 0:
+            return rc
+        return 0 if site_rc == 0 else site_rc
     finally:
-        if relay is not None:
-            try:
-                relay.shutdown()
-                relay.server_close()
-            except Exception:
-                pass
         if log_file is not None:
             log_file.close()
 

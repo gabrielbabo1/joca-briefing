@@ -325,6 +325,8 @@ def render_item_card(ed: Edition, it: Item) -> str:
         f'<span class="score {cls}" title="Nota de relevância">{it.score:.1f}</span>'
         f"{source_line}"
         f'<span class="item-read">{it.read_min} min</span>'
+        f'<button type="button" class="ask-btn" data-ask="{html.escape(item_id)}" '
+        f'title="Conversar com a IA sobre este tópico">✦ <span>Perguntar ao Joca</span></button>'
         f'<button type="button" class="save-btn" data-save="{html.escape(item_id)}" '
         f'aria-pressed="false" title="Salvar para ler depois">☆ <span>Salvar</span></button>'
         "</div>"
@@ -710,6 +712,31 @@ PAGE_TEMPLATE = """<!doctype html>
 __CONTENT__
 </main>
 <button id="to-top" class="to-top" type="button" title="Voltar ao topo" aria-label="Voltar ao topo">↑</button>
+<button id="chat-launcher" class="chat-launcher" type="button" aria-label="Abrir chat com a IA" title="Conversar com o Joca">💬 <span>Joca</span></button>
+<aside id="chat-panel" class="chat-panel" hidden aria-label="Chat com o Joca">
+  <header class="chat-header">
+    <div class="chat-title"><strong>Joca</strong><span id="chat-context-label">Assistente do briefing</span></div>
+    <div class="chat-header-actions">
+      <button id="chat-settings-btn" type="button" title="Configurar chave e modelo" aria-label="Configurações do chat">⚙</button>
+      <button id="chat-new-btn" type="button" title="Nova conversa" aria-label="Nova conversa">＋</button>
+      <button id="chat-close-btn" type="button" title="Fechar chat" aria-label="Fechar chat">✕</button>
+    </div>
+  </header>
+  <div id="chat-settings" class="chat-settings" hidden>
+    <p>Para conversar, informe sua chave gratuita do Gemini. Ela fica salva apenas neste navegador e não vai para o repositório.</p>
+    <label>API key<input id="chat-key" type="password" autocomplete="off" placeholder="AIza..."></label>
+    <label>Modelo<input id="chat-model" type="text" autocomplete="off" value="gemini-3.6-flash"></label>
+    <div class="chat-settings-actions">
+      <button id="chat-save-settings" type="button">Salvar</button>
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Criar chave grátis ↗</a>
+    </div>
+  </div>
+  <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+  <form id="chat-form" class="chat-form">
+    <textarea id="chat-input" rows="1" placeholder="Pergunte sobre esta notícia…" aria-label="Mensagem"></textarea>
+    <button id="chat-send" type="submit" aria-label="Enviar mensagem">Enviar</button>
+  </form>
+</aside>
 <footer class="site-footer">__BRAND__ &middot; briefing diário gerado localmente</footer>
 <script src="search-index.js"></script>
 <script src="app.js"></script>
@@ -1089,6 +1116,248 @@ SITE_JS = r"""(function () {
     });
     fetch("/api/status", { cache: "no-store" }).then(function (r) { return r.json(); })
       .then(function (s) { if (s.running) pollStatus(); }).catch(function () {});
+  }
+
+  /* ---------- chat com IA (Joca) ---------- */
+  var chatLauncher = document.getElementById("chat-launcher");
+  if (chatLauncher) {
+    var chatPanel = document.getElementById("chat-panel");
+    var chatClose = document.getElementById("chat-close-btn");
+    var chatNew = document.getElementById("chat-new-btn");
+    var chatSettingsBtn = document.getElementById("chat-settings-btn");
+    var chatSettingsBox = document.getElementById("chat-settings");
+    var chatKeyInput = document.getElementById("chat-key");
+    var chatModelInput = document.getElementById("chat-model");
+    var chatSaveSettings = document.getElementById("chat-save-settings");
+    var chatMessages = document.getElementById("chat-messages");
+    var chatForm = document.getElementById("chat-form");
+    var chatInput = document.getElementById("chat-input");
+    var chatSend = document.getElementById("chat-send");
+    var chatContextLabel = document.getElementById("chat-context-label");
+
+    var CHAT_KEY = "joca-chat-key", CHAT_MODEL = "joca-chat-model";
+    var history = [];
+    var contextItem = null;
+    var chatBusy = false;
+
+    var chatKey = function () { return (safeGet(CHAT_KEY) || "").trim(); };
+    var chatModel = function () { return (safeGet(CHAT_MODEL) || "gemini-3.6-flash").trim(); };
+
+    var renderChatMarkdown = function (text) {
+      var safe = esc(text || "");
+      safe = safe.replace(/```([\s\S]*?)```/g, function (_, code) { return '<pre class="chat-pre">' + code.trim() + "</pre>"; });
+      safe = safe.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      safe = safe.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+      safe = safe.replace(/\n\n+/g, "\n\n");
+      safe = safe.replace(/\n/g, "<br>");
+      return safe;
+    };
+
+    var addBubble = function (role, text) {
+      var div = document.createElement("div");
+      div.className = "chat-msg " + (role === "user" ? "chat-msg-user" : "chat-msg-model");
+      if (role === "user") div.textContent = text;
+      else div.innerHTML = renderChatMarkdown(text);
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      return div;
+    };
+
+    var setContextLabel = function () {
+      if (chatContextLabel) {
+        chatContextLabel.textContent = contextItem ? ("Sobre: " + contextItem.title) : "Assistente do briefing";
+      }
+      if (chatInput) {
+        chatInput.placeholder = contextItem ? "Pergunte sobre este tópico…" : "Pergunte qualquer coisa…";
+      }
+    };
+
+    var systemPrompt = function () {
+      var parts = [
+        "Você é o Joca, assistente do briefing diário de notícias e repositórios. Responda sempre em português do Brasil, de forma clara, direta e útil. Use parágrafos curtos e listas quando ajudar. Baseie-se no contexto fornecido quando existir; diferencie o que está no texto do que é conhecimento geral ou inferência. Se não souber algo ou o texto não bastar, diga o que falta e não invente fatos, números ou citações. Não repita a pergunta; vá direto à resposta."
+      ];
+      if (contextItem) {
+        parts.push(
+          "Contexto da notícia/repositório selecionado pelo leitor:\n" +
+          "Título: " + contextItem.title + "\n" +
+          "Seção: " + contextItem.profile + "\n" +
+          "Data do briefing: " + contextItem.date_label + "\n" +
+          "Fonte: " + contextItem.source + "\n" +
+          "Tags: " + (contextItem.tags || []).join(", ") + "\n" +
+          "Link original: " + contextItem.url + "\n" +
+          "Resumo: " + contextItem.snippet + "\n" +
+          "Texto disponível: " + contextItem.text
+        );
+      }
+      return parts.join("\n\n");
+    };
+
+    var resetConversation = function (item) {
+      contextItem = item || null;
+      history = [];
+      chatMessages.innerHTML = "";
+      setContextLabel();
+      if (contextItem) {
+        addBubble("model", "Pergunte o que quiser sobre **" + contextItem.title + "**. Posso explicar o contexto, os impactos práticos, riscos ou o que fazer com isso.");
+      } else {
+        addBubble("model", "Oi! Sou o **Joca**. Pergunte sobre o briefing de hoje, notícias, repositórios ou qualquer assunto.");
+      }
+    };
+
+    var setChatBusy = function (v) {
+      chatBusy = v;
+      if (chatSend) chatSend.disabled = v;
+      if (chatInput) chatInput.disabled = v;
+    };
+
+    var openChat = function (showSettingsIfNoKey) {
+      chatPanel.hidden = false;
+      document.body.classList.add("chat-open");
+      if (showSettingsIfNoKey && !chatKey()) {
+        chatSettingsBox.hidden = false;
+        if (chatKeyInput) chatKeyInput.value = "";
+        if (chatKeyInput) chatKeyInput.focus();
+      } else if (chatInput) {
+        chatInput.focus();
+      }
+    };
+    var closeChat = function () {
+      chatPanel.hidden = true;
+      document.body.classList.remove("chat-open");
+    };
+
+    var callGemini = function () {
+      var key = chatKey();
+      var model = chatModel();
+      var contents = history.map(function (m) {
+        return { role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] };
+      });
+      var body = {
+        system_instruction: { parts: [{ text: systemPrompt() }] },
+        contents: contents,
+        generationConfig: { temperature: 0.4, maxOutputTokens: 1024 }
+      };
+      var url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+        encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (!r.ok) {
+            var msg = (data && data.error && data.error.message) || ("HTTP " + r.status);
+            throw new Error(msg);
+          }
+          var cand = data.candidates && data.candidates[0];
+          var parts = (cand && cand.content && cand.content.parts) || [];
+          var text = parts.map(function (p) { return p.text || ""; }).join("").trim();
+          if (!text) throw new Error("A IA não retornou texto (pode ter bloqueado por segurança ou cota).");
+          return text;
+        });
+      });
+    };
+
+    chatLauncher.addEventListener("click", function () {
+      if (!chatMessages.children.length) resetConversation(null);
+      openChat(true);
+    });
+    if (chatClose) chatClose.addEventListener("click", closeChat);
+    if (chatNew) {
+      chatNew.addEventListener("click", function () {
+        resetConversation(null);
+        if (chatInput) chatInput.focus();
+      });
+    }
+    if (chatSettingsBtn) {
+      chatSettingsBtn.addEventListener("click", function () {
+        chatSettingsBox.hidden = !chatSettingsBox.hidden;
+        if (!chatSettingsBox.hidden && chatKeyInput) {
+          chatKeyInput.value = "";
+          chatKeyInput.placeholder = chatKey() ? "Chave salva (deixe em branco para manter)" : "AIza...";
+          if (chatModelInput) chatModelInput.value = chatModel();
+          chatKeyInput.focus();
+        }
+      });
+    }
+    if (chatSaveSettings) {
+      chatSaveSettings.addEventListener("click", function () {
+        var k = (chatKeyInput && chatKeyInput.value ? chatKeyInput.value : "").trim();
+        var m = (chatModelInput && chatModelInput.value ? chatModelInput.value : "").trim() || "gemini-3.6-flash";
+        if (k) safeSet(CHAT_KEY, k);
+        safeSet(CHAT_MODEL, m);
+        chatSettingsBox.hidden = true;
+        if (chatKey()) {
+          addBubble("model", "Configurações salvas. Pode perguntar!");
+          if (chatInput) chatInput.focus();
+        }
+      });
+    }
+    chatForm.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      if (chatBusy) return;
+      var text = (chatInput.value || "").trim();
+      if (!text) return;
+      if (!chatKey()) {
+        addBubble("model", "Para conversar, configure sua chave do Gemini em ⚙ Configurações. Ela fica salva só neste navegador.");
+        chatSettingsBox.hidden = false;
+        if (chatKeyInput) chatKeyInput.focus();
+        return;
+      }
+      chatInput.value = "";
+      addBubble("user", text);
+      history.push({ role: "user", text: text });
+      var typing = addBubble("model", "Pensando…");
+      typing.classList.add("chat-typing");
+      setChatBusy(true);
+      callGemini().then(function (answer) {
+        if (typing.parentNode) typing.parentNode.removeChild(typing);
+        addBubble("model", answer);
+        history.push({ role: "assistant", text: answer });
+        setChatBusy(false);
+        chatInput.focus();
+      }).catch(function (err) {
+        if (typing.parentNode) typing.parentNode.removeChild(typing);
+        addBubble("model", "Não consegui responder: " + (err && err.message ? err.message : "erro desconhecido") + ".");
+        setChatBusy(false);
+      });
+    });
+    if (chatInput) {
+      chatInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          if (chatForm.requestSubmit) chatForm.requestSubmit();
+          else chatSend.click();
+        }
+      });
+    }
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && chatPanel && !chatPanel.hidden) closeChat();
+    });
+    document.addEventListener("click", function (ev) {
+      var askBtn = ev.target.closest ? ev.target.closest(".ask-btn[data-ask]") : null;
+      if (!askBtn) return;
+      ev.preventDefault();
+      var id = askBtn.getAttribute("data-ask");
+      var item = null;
+      for (var i = 0; i < DATA.length; i++) { if (DATA[i].id === id) { item = DATA[i]; break; } }
+      if (!item) {
+        var art = askBtn.closest(".item");
+        var h = art ? art.querySelector("h3") : null;
+        item = {
+          title: h ? h.textContent.trim() : "este tópico",
+          profile: "", date_label: "", source: "", tags: [], url: "",
+          snippet: "", text: art ? art.textContent.slice(0, 1500) : ""
+        };
+      }
+      resetConversation(item);
+      openChat(true);
+      if (!chatKey()) {
+        addBubble("model", "Para eu responder, falta configurar sua chave do Gemini em ⚙ Configurações (fica só neste navegador).");
+      }
+    });
+    if (chatModelInput) chatModelInput.value = chatModel();
+    setContextLabel();
   }
 })();
 """
@@ -1492,6 +1761,107 @@ body { background: radial-gradient(900px 420px at 86% -10%, var(--accent-soft), 
 @media (max-width: 430px) {
   .brand { font-size: .72rem; letter-spacing: .14em; }
   .header-left { gap: 8px; }
+}
+
+/* ---------- chat com IA ---------- */
+.ask-btn {
+  margin-left: auto; border: 1px solid var(--accent); background: var(--accent-soft);
+  color: var(--accent); border-radius: 999px; padding: 4px 11px; font: inherit;
+  font-size: .74rem; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.ask-btn:hover { background: var(--accent); color: #fff8f0; }
+.item-meta-row .save-btn { margin-left: 0; }
+.chat-launcher {
+  position: fixed; right: 20px; bottom: 20px; z-index: 60; border: 0; border-radius: 999px;
+  padding: 12px 18px; background: var(--accent); color: #fff8f0; font: inherit;
+  font-size: .86rem; font-weight: 700; cursor: pointer;
+  box-shadow: 0 10px 26px -10px rgba(184, 67, 28, .65);
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.chat-launcher:hover { filter: brightness(1.06); }
+.to-top { bottom: 78px; }
+.chat-panel {
+  position: fixed; right: 20px; bottom: 78px; z-index: 55;
+  width: min(400px, calc(100vw - 28px)); height: min(620px, calc(100vh - 110px));
+  display: flex; flex-direction: column; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 24px 60px -20px rgba(30, 20, 10, .45); overflow: hidden;
+}
+.chat-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--bg-soft);
+}
+.chat-title { display: flex; flex-direction: column; min-width: 0; }
+.chat-title strong { font-family: var(--serif); font-size: 1.1rem; line-height: 1.1; }
+.chat-title span {
+  font-size: .7rem; color: var(--muted); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 230px;
+}
+.chat-header-actions { display: flex; gap: 4px; }
+.chat-header-actions button {
+  width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink-soft); cursor: pointer; font-size: 14px; line-height: 1;
+}
+.chat-header-actions button:hover { border-color: var(--accent); color: var(--accent); }
+.chat-settings {
+  padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface);
+  font-size: .8rem; display: flex; flex-direction: column; gap: 8px;
+}
+.chat-settings p { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.chat-settings label {
+  display: flex; flex-direction: column; gap: 3px; font-weight: 600;
+  color: var(--ink-soft); font-size: .74rem;
+}
+.chat-settings input {
+  padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; font-size: .82rem;
+}
+.chat-settings-actions { display: flex; align-items: center; gap: 12px; }
+.chat-settings-actions button {
+  border: 0; border-radius: 999px; padding: 7px 14px; background: var(--accent);
+  color: #fff8f0; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+}
+.chat-settings-actions a { font-size: .78rem; }
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column;
+  gap: 10px; background: var(--bg);
+}
+.chat-msg {
+  max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: .88rem;
+  line-height: 1.5; white-space: normal; overflow-wrap: anywhere;
+}
+.chat-msg-user {
+  align-self: flex-end; background: var(--accent); color: #fff8f0; border-bottom-right-radius: 4px;
+}
+.chat-msg-model {
+  align-self: flex-start; background: var(--surface); border: 1px solid var(--line);
+  color: var(--ink); border-bottom-left-radius: 4px;
+}
+.chat-msg-model strong { color: var(--ink); }
+.chat-msg-model code { background: var(--bg-soft); padding: 1px 5px; border-radius: 5px; font-size: .82rem; }
+.chat-pre { background: var(--bg-soft); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; margin: 6px 0; }
+.chat-typing { color: var(--muted); font-style: italic; }
+.chat-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--surface); }
+.chat-form textarea {
+  flex: 1; resize: none; min-height: 38px; max-height: 110px; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+  color: var(--ink); font: inherit; font-size: .88rem; line-height: 1.4; outline: none;
+}
+.chat-form textarea:focus { border-color: var(--accent); }
+.chat-form button {
+  border: 0; border-radius: 12px; padding: 0 14px; background: var(--accent);
+  color: #fff8f0; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer;
+}
+.chat-form button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 680px) {
+  .ask-btn span { display: none; }
+  .chat-launcher { right: 14px; bottom: 14px; padding: 11px 15px; }
+  .to-top { right: 14px; bottom: 68px; }
+  .chat-panel { right: 8px; left: 8px; bottom: 70px; width: auto; height: min(72vh, 620px); }
+}
+@media print {
+  .chat-launcher, .chat-panel, .ask-btn { display: none !important; }
 }
 """
 

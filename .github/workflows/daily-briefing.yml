@@ -2,8 +2,8 @@ name: Briefing diario (Horizon + Pages)
 
 on:
   schedule:
-    # 10:00 UTC = 07:00 America/Sao_Paulo
-    - cron: "0 10 * * *"
+    # 08:00 UTC = 05:00 America/Sao_Paulo (comeca as 5h; leva ~30-60 min e fica pronto antes das 7h)
+    - cron: "0 8 * * *"
   workflow_dispatch:
 
 permissions:

@@ -1,6 +1,6 @@
 # Publicar o Horizon no GitHub Actions + GitHub Pages (grátis)
 
-O workflow `.github/workflows/daily-briefing.yml` roda todo dia às **07:00 (horário de Brasília)** na nuvem:
+O workflow `.github/workflows/daily-briefing.yml` roda todo dia às **05:00 (horário de Brasília)** na nuvem (para ficar pronto antes das 7h):
 gera o briefing com **Gemini** (API key gratuita do Google AI Studio), manda no WhatsApp se os secrets
 estiverem configurados, publica os resumos de volta no repositório e faz deploy do site no **GitHub Pages**.
 Também pode ser disparado manualmente em **Actions → Briefing diario → Run workflow**.

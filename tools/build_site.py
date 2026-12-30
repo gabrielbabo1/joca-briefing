@@ -56,6 +56,7 @@ BRANDING = load_branding()
 SITE_NAME = str(BRANDING.get("name") or "Farol").strip()
 SITE_TAGLINE = str(BRANDING.get("tagline") or DEFAULT_BRANDING["tagline"]).strip()
 SITE_DESCRIPTION = str(BRANDING.get("description") or DEFAULT_BRANDING["description"]).strip()
+SITE_CHAT_PROXY = str(BRANDING.get("chat_proxy") or "").strip()
 
 CURATED_REPOS = [
     {"name": "AdGuard Home", "repo": "AdguardTeam/AdGuardHome", "category": "Rede",
@@ -438,6 +439,8 @@ def render_page(
     page = page.replace("__PAGE_CLASS__", "digest-page" if is_digest else "index-page")
     page = page.replace("__BRAND__", html.escape(SITE_NAME))
     page = page.replace("__NAV__", nav_html(active))
+    joca_cfg = json.dumps({"chatProxy": SITE_CHAT_PROXY, "model": "gemini-3.6-flash"})
+    page = page.replace("__JOCA_CONFIG__", joca_cfg)
     return page
 
 
@@ -724,7 +727,7 @@ __CONTENT__
   </header>
   <div id="chat-settings" class="chat-settings" hidden>
     <p>Para conversar, informe sua chave gratuita do Gemini. Ela fica salva apenas neste navegador e não vai para o repositório.</p>
-    <label>API key<input id="chat-key" type="password" autocomplete="off" placeholder="AIza..."></label>
+    <label id="chat-key-label">API key<input id="chat-key" type="password" autocomplete="off" placeholder="AIza..."></label>
     <label>Modelo<input id="chat-model" type="text" autocomplete="off" value="gemini-3.6-flash"></label>
     <div class="chat-settings-actions">
       <button id="chat-save-settings" type="button">Salvar</button>
@@ -738,6 +741,7 @@ __CONTENT__
   </form>
 </aside>
 <footer class="site-footer">__BRAND__ &middot; briefing diário gerado localmente</footer>
+<script>window.JOCA_CONFIG = __JOCA_CONFIG__;</script>
 <script src="search-index.js"></script>
 <script src="app.js"></script>
 </body>
@@ -748,6 +752,8 @@ SITE_JS = r"""(function () {
   "use strict";
   var root = document.documentElement;
   var DATA = (window.HORIZON_DATA && window.HORIZON_DATA.items) || [];
+  var CFG = window.JOCA_CONFIG || {};
+  var chatProxy = String(CFG.chatProxy || "").trim();
   var SAVED_KEY = "horizon-saved";
 
   function safeGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
@@ -1213,7 +1219,7 @@ SITE_JS = r"""(function () {
     var openChat = function (showSettingsIfNoKey) {
       chatPanel.hidden = false;
       document.body.classList.add("chat-open");
-      if (showSettingsIfNoKey && !chatKey()) {
+      if (showSettingsIfNoKey && !chatProxy && !chatKey()) {
         chatSettingsBox.hidden = false;
         if (chatKeyInput) chatKeyInput.value = "";
         if (chatKeyInput) chatKeyInput.focus();
@@ -1237,8 +1243,13 @@ SITE_JS = r"""(function () {
         contents: contents,
         generationConfig: { temperature: 0.4, maxOutputTokens: 1024 }
       };
-      var url = "https://generativelanguage.googleapis.com/v1beta/models/" +
-        encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
+      var url;
+      if (chatProxy) {
+        url = chatProxy.replace(/\/+$/, "") + "?model=" + encodeURIComponent(model);
+      } else {
+        url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+          encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
+      }
       return fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1287,7 +1298,7 @@ SITE_JS = r"""(function () {
         if (k) safeSet(CHAT_KEY, k);
         safeSet(CHAT_MODEL, m);
         chatSettingsBox.hidden = true;
-        if (chatKey()) {
+        if (chatProxy || chatKey()) {
           addBubble("model", "Configurações salvas. Pode perguntar!");
           if (chatInput) chatInput.focus();
         }
@@ -1298,7 +1309,7 @@ SITE_JS = r"""(function () {
       if (chatBusy) return;
       var text = (chatInput.value || "").trim();
       if (!text) return;
-      if (!chatKey()) {
+      if (!chatProxy && !chatKey()) {
         addBubble("model", "Para conversar, configure sua chave do Gemini em ⚙ Configurações. Ela fica salva só neste navegador.");
         chatSettingsBox.hidden = false;
         if (chatKeyInput) chatKeyInput.focus();
@@ -1351,12 +1362,18 @@ SITE_JS = r"""(function () {
         };
       }
       resetConversation(item);
-      openChat(true);
-      if (!chatKey()) {
+      openChat(!chatProxy && !chatKey());
+      if (!chatProxy && !chatKey()) {
         addBubble("model", "Para eu responder, falta configurar sua chave do Gemini em ⚙ Configurações (fica só neste navegador).");
       }
     });
     if (chatModelInput) chatModelInput.value = chatModel();
+    if (chatProxy) {
+      var keyLabel = document.getElementById("chat-key-label");
+      if (keyLabel) keyLabel.hidden = true;
+      var settingsText = chatSettingsBox ? chatSettingsBox.querySelector("p") : null;
+      if (settingsText) settingsText.textContent = "O chat já está conectado ao proxy do Joca — não precisa cadastrar chave. Você pode trocar o modelo abaixo.";
+    }
     setContextLabel();
   }
 })();

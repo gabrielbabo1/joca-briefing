@@ -1,0 +1,254 @@
+{
+  "ai": {
+    "provider": "gemini",
+    "model": "gemini-3.6-flash",
+    "base_url": null,
+    "api_key_env": "GOOGLE_API_KEY",
+    "chatgpt_account": null,
+    "extra_body": null,
+    "azure_endpoint_env": null,
+    "api_version": null,
+    "temperature": 0.3,
+    "max_tokens": 8192,
+    "throttle_sec": 2.0,
+    "analysis_concurrency": 1,
+    "enrichment_concurrency": 1,
+    "languages": [
+      "pt"
+    ],
+    "provider_chain": null
+  },
+  "sources": {
+    "github": [
+      {
+        "type": "trending",
+        "since": "daily",
+        "language": null,
+        "spoken_language": null,
+        "enabled": true,
+        "category": "GitHub Trending",
+        "profile": "github-trending"
+      },
+      {
+        "type": "trending",
+        "since": "weekly",
+        "language": null,
+        "spoken_language": null,
+        "enabled": true,
+        "category": "GitHub Trending",
+        "profile": "github-trending"
+      }
+    ],
+    "hackernews": {
+      "enabled": false,
+      "fetch_top_stories": 30,
+      "min_score": 100,
+      "category": null,
+      "profile": null
+    },
+    "rss": [
+      {
+        "name": "Rest of World",
+        "url": "https://restofworld.org/feed/",
+        "enabled": true,
+        "category": "Technology and world news",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "Agência Pública",
+        "url": "https://apublica.org/feed/",
+        "enabled": true,
+        "category": "Brazil politics and investigations",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "JOTA",
+        "url": "https://www.jota.info/feed",
+        "enabled": true,
+        "category": "Brazil law and courts",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "G1",
+        "url": "https://g1.globo.com/rss/g1/",
+        "enabled": true,
+        "category": "Brazil general news",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "CNN Brasil",
+        "url": "https://www.cnnbrasil.com.br/feed/",
+        "enabled": true,
+        "category": "Brazil general news",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "BBC Brasil",
+        "url": "https://feeds.bbci.co.uk/portuguese/rss.xml",
+        "enabled": true,
+        "category": "World news",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "Poder360",
+        "url": "https://poder360.com.br/feed/",
+        "enabled": true,
+        "category": "Brazil politics and economy",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "The Conversation Brasil",
+        "url": "https://theconversation.com/br/articles.atom",
+        "enabled": true,
+        "category": "Brazil analysis, science, and culture",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "BleepingComputer",
+        "url": "https://www.bleepingcomputer.com/feed/",
+        "enabled": true,
+        "category": "Cybersecurity and technology",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "The Register",
+        "url": "https://www.theregister.com/headlines.atom",
+        "enabled": true,
+        "category": "Technology and open source",
+        "content_extractor": null,
+        "profile": null
+      },
+      {
+        "name": "Agência Brasil",
+        "url": "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml",
+        "enabled": true,
+        "category": "Brazil news and economy",
+        "content_extractor": null,
+        "profile": null
+      }
+    ],
+    "reddit": {
+      "enabled": false,
+      "subreddits": [
+        {
+          "subreddit": "science",
+          "enabled": true,
+          "sort": "hot",
+          "time_filter": "day",
+          "fetch_limit": 15,
+          "min_score": 200,
+          "category": null,
+          "profile": null
+        }
+      ],
+      "users": [],
+      "fetch_comments": 10
+    },
+    "telegram": {
+      "enabled": false,
+      "channels": []
+    },
+    "twitter": null,
+    "bluesky": {
+      "enabled": false,
+      "api_base": "https://public.api.bsky.app",
+      "users": [],
+      "keywords": [],
+      "profile": null
+    },
+    "mastodon": {
+      "enabled": false,
+      "default_instance": "mastodon.social",
+      "accounts": [],
+      "hashtags": []
+    },
+    "openbb": null,
+    "ossinsight": {
+      "enabled": false,
+      "period": "past_24_hours",
+      "languages": [
+        "All",
+        "Python",
+        "TypeScript"
+      ],
+      "keywords": [],
+      "min_stars": 5,
+      "max_items": 30,
+      "category": null,
+      "profile": null
+    },
+    "gdelt": null,
+    "google_news": null
+  },
+  "collection": {
+    "time_window_hours": 24
+  },
+  "digest": {
+    "max_items": null,
+    "category_groups": {},
+    "group_by": "category",
+    "default_group": "other",
+    "default_group_limit": null,
+    "profile_order": [
+      "news-geral",
+      "github-trending",
+      "tech-news",
+      "tech-blog",
+      "finance-news"
+    ]
+  },
+  "processing": {
+    "profiles_dir": "profiles",
+    "default_profile": "tech-news",
+    "profile_settings": {
+      "news-geral": {
+        "threshold": 7.0,
+        "topic_dedup": true
+      },
+      "github-trending": {
+        "threshold": 7.0,
+        "topic_dedup": true
+      },
+      "tech-news": {
+        "threshold": 7.0,
+        "topic_dedup": true
+      },
+      "tech-blog": {
+        "threshold": 4.0,
+        "topic_dedup": false
+      },
+      "finance-news": {
+        "threshold": 7.0,
+        "topic_dedup": true
+      },
+      "ai-creator": {
+        "threshold": 7.0,
+        "topic_dedup": true
+      },
+      "flightsim-news": {
+        "threshold": 7.0,
+        "topic_dedup": true
+      },
+      "science-news": {
+        "threshold": 7.0,
+        "topic_dedup": true
+      }
+    }
+  },
+  "display": {
+    "icon_style": "emoji"
+  },
+  "extractors": {},
+  "email": null,
+  "webhook": null,
+  "wechat": null
+}

@@ -1,0 +1,29 @@
+{
+  "direction": "ltr",
+  "labels": {
+    "header": "Horizon Diário",
+    "source": "Fonte",
+    "background": "Contexto",
+    "discussion": "Discussão",
+    "references": "Referências",
+    "tags": "Tags",
+    "tag_separator": ", ",
+    "block_title": "**「{title}」**",
+    "selected_items": "De {total} itens, {selected} conteúdos importantes foram selecionados",
+    "overview_selected": "Selecionados {selected} itens importantes entre {total} itens coletados.",
+    "overview_details": "Os detalhes serão enviados item a item para você ler só o que interessa.",
+    "card_digest_label": "Resumo",
+    "card_read_text": "Ler resumo completo",
+    "item_position": "Item {index}/{total}",
+    "published_at": "{dt:%d/%m} {dt:%H:%M}",
+    "collapsible_empty": "Analisados {total} itens, mas nenhum atingiu o limite de importância.",
+    "collapsible_details": "Expanda os painéis abaixo para ler o briefing completo no Feishu/Lark.",
+    "title_daily": "Horizon {date} Diário",
+    "title_overview": "Horizon {date} Visão Geral",
+    "title_collapsible": "Horizon {date} Diário Expansível",
+    "wechat_budget_footer": "Responda ao bot para renovar o limite de respostas do WeChat.",
+    "wechat_test_message": "# Horizon WeChat teste\n\nEsta é uma mensagem de teste.",
+    "empty_analyzed": "Analisados {total} itens, mas nenhum atingiu o limite de importância.",
+    "empty_body": "Nenhuma novidade relevante hoje. Isso pode indicar:\n- Um dia tranquilo nas fontes acompanhadas\n- O limite de pontuação da IA está alto demais\n- Suas fontes de informação precisam ser ampliadas\n\nConsidere:\n1. Baixar o threshold do perfil nas configurações\n2. Adicionar fontes mais diversas\n3. Verificar se o modelo de IA está funcionando corretamente\n"
+  }
+}

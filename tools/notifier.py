@@ -44,7 +44,8 @@ except Exception:
 
 import build_site  # noqa: E402
 
-BRAND = str(build_site.BRANDING.get("name") or "Farol")
+BRAND = str(build_site.BRANDING.get("name") or "Joca")
+SITE_URL = str(build_site.BRANDING.get("site_url") or "").rstrip("/")
 CALLMEBOT_URL = os.environ.get("CALLMEBOT_API_URL", "https://api.callmebot.com/whatsapp.php")
 WA_CHUNK = int(os.environ.get("WHATSAPP_CHUNK_CHARS", "1400"))
 TG_CHUNK = 3500
@@ -216,7 +217,14 @@ def build_message(ed: build_site.Edition, html_mode: bool = False) -> str:
         for it in sec.items:
             lines.append(f"• {esc(it.title)} — {it.score:.1f}/10")
     lines.append("")
-    lines.append("<i>Leia com detalhes no painel.</i>" if html_mode else "Leia com detalhes no painel.")
+    if SITE_URL:
+        edition_url = f"{SITE_URL}/{ed.stem}.html"
+        if html_mode:
+            lines.append(f'<a href="{html.escape(edition_url, quote=True)}">Ler a edição completa no site ↗</a>')
+        else:
+            lines.append(f"Leia com detalhes no site: {edition_url}")
+    else:
+        lines.append("<i>Leia com detalhes no painel.</i>" if html_mode else "Leia com detalhes no painel.")
     return "\n".join(lines)
 
 

@@ -1,5 +1,6 @@
 {
   "name": "Joca",
   "tagline": "Seu briefing diário",
-  "description": "Notícias filtradas e resumidas por IA, salvas no seu computador."
+  "description": "Notícias filtradas e resumidas por IA, salvas no seu computador.",
+  "site_url": "https://gabrielbabo1.github.io/joca-briefing"
 }

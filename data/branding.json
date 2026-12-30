@@ -3,5 +3,5 @@
   "tagline": "Seu briefing diário",
   "description": "Notícias filtradas e resumidas por IA, salvas no seu computador.",
   "site_url": "https://gabrielbabo1.github.io/joca-briefing",
-  "chat_proxy": "https://joca-chat.joca-s7ngular.workers.dev"
+  "chat_proxy": ""
 }

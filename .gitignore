@@ -66,3 +66,6 @@ site/
 todo.txt
 .ruff_cache
 .pytest_cache
+
+# Cloudflare wrangler local cache
+.wrangler/

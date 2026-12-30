@@ -52,11 +52,12 @@ jobs:
       - name: Gerar briefing (Gemini)
         run: uv run horizon -c data/config.cloud.json
 
-      - name: Enviar notificacoes (WhatsApp -> Telegram -> e-mail)
-        run: uv run python tools/notifier.py
-
       - name: Gerar site
         run: uv run python tools/build_site.py
+
+      - name: Enviar notificacoes (WhatsApp -> Telegram -> e-mail)
+        continue-on-error: true
+        run: uv run python tools/notifier.py
 
       - name: Salvar resumos no repositorio
         run: |
@@ -82,3 +83,12 @@ jobs:
       - name: Deploy no GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Avisar falha no Telegram
+        if: failure()
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=⚠️ O briefing do Joca de hoje falhou. Veja o log: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi

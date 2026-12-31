@@ -439,7 +439,7 @@ def render_page(
     page = page.replace("__PAGE_CLASS__", "digest-page" if is_digest else "index-page")
     page = page.replace("__BRAND__", html.escape(SITE_NAME))
     page = page.replace("__NAV__", nav_html(active))
-    joca_cfg = json.dumps({"chatProxy": SITE_CHAT_PROXY, "model": "gemini-3.6-flash"})
+    joca_cfg = json.dumps({"chatProxy": SITE_CHAT_PROXY, "model": "gemini-3.5-flash-lite"})
     page = page.replace("__JOCA_CONFIG__", joca_cfg)
     return page
 
@@ -728,7 +728,7 @@ __CONTENT__
   <div id="chat-settings" class="chat-settings" hidden>
     <p>Para conversar, informe sua chave gratuita do Gemini. Ela fica salva apenas neste navegador e não vai para o repositório.</p>
     <label id="chat-key-label">API key<input id="chat-key" type="password" autocomplete="off" placeholder="AIza..."></label>
-    <label>Modelo<input id="chat-model" type="text" autocomplete="off" value="gemini-3.6-flash"></label>
+    <label>Modelo<input id="chat-model" type="text" autocomplete="off" value="gemini-3.5-flash-lite"></label>
     <div class="chat-settings-actions">
       <button id="chat-save-settings" type="button">Salvar</button>
       <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Criar chave grátis ↗</a>
@@ -1147,7 +1147,7 @@ SITE_JS = r"""(function () {
     var chatBusy = false;
 
     var chatKey = function () { return (safeGet(CHAT_KEY) || "").trim(); };
-    var chatModel = function () { return (safeGet(CHAT_MODEL) || "gemini-3.6-flash").trim(); };
+    var chatModel = function () { return (safeGet(CHAT_MODEL) || "gemini-3.5-flash-lite").trim(); };
 
     var renderChatMarkdown = function (text) {
       var safe = esc(text || "");
@@ -1294,7 +1294,7 @@ SITE_JS = r"""(function () {
     if (chatSaveSettings) {
       chatSaveSettings.addEventListener("click", function () {
         var k = (chatKeyInput && chatKeyInput.value ? chatKeyInput.value : "").trim();
-        var m = (chatModelInput && chatModelInput.value ? chatModelInput.value : "").trim() || "gemini-3.6-flash";
+        var m = (chatModelInput && chatModelInput.value ? chatModelInput.value : "").trim() || "gemini-3.5-flash-lite";
         if (k) safeSet(CHAT_KEY, k);
         safeSet(CHAT_MODEL, m);
         chatSettingsBox.hidden = true;

@@ -1,7 +1,7 @@
 {
   "ai": {
     "provider": "gemini",
-    "model": "gemini-3.6-flash",
+    "model": "gemini-3.5-flash-lite",
     "base_url": null,
     "api_key_env": "GOOGLE_API_KEY",
     "chatgpt_account": null,
@@ -10,7 +10,7 @@
     "api_version": null,
     "temperature": 0.3,
     "max_tokens": 8192,
-    "throttle_sec": 2.0,
+    "throttle_sec": 4.0,
     "analysis_concurrency": 1,
     "enrichment_concurrency": 1,
     "languages": [
@@ -68,22 +68,6 @@
         "url": "https://www.jota.info/feed",
         "enabled": true,
         "category": "Brazil law and courts",
-        "content_extractor": null,
-        "profile": null
-      },
-      {
-        "name": "G1",
-        "url": "https://g1.globo.com/rss/g1/",
-        "enabled": true,
-        "category": "Brazil general news",
-        "content_extractor": null,
-        "profile": null
-      },
-      {
-        "name": "CNN Brasil",
-        "url": "https://www.cnnbrasil.com.br/feed/",
-        "enabled": true,
-        "category": "Brazil general news",
         "content_extractor": null,
         "profile": null
       },
